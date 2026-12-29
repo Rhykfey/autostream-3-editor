@@ -1,0 +1,46 @@
+name: AutoStream Editor Pipeline
+
+on:
+  repository_dispatch:
+    types: [start_editing]
+  workflow_dispatch:
+    inputs:
+      project_id:
+        required: true
+        type: string
+      script_json:
+        required: false
+        default: "{}"
+        type: string
+      gdrive_folder_id:
+        required: false
+        default: ""
+        type: string
+
+jobs:
+  edit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Editor
+        env:
+          PROJECT_ID: ${{ github.event.client_payload.project_id || inputs.project_id }}
+          SCRIPT_JSON: ${{ github.event.client_payload && toJson(github.event.client_payload.script_json) || inputs.script_json }}
+          GDRIVE_FOLDER_ID: ${{ github.event.client_payload.gdrive_folder_id || inputs.gdrive_folder_id }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+        run: python src/editor.py
